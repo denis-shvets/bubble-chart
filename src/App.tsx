@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   format,
   hierarchy,
@@ -6,7 +6,6 @@ import {
   pack,
   scaleSequentialSqrt,
 } from "d3";
-import data from "./data/st.json";
 import "./App.css";
 
 type ObservableNode = {
@@ -21,7 +20,31 @@ type ObservableNode = {
 const width = 900;
 const height = 900;
 
+const appliances: ObservableNode[] = [
+  { id: "router", name: "Router", colour: "#d1b3ff" },
+  { id: "modem", name: "Modem", colour: "#c3a0ff" },
+  { id: "nas", name: "NAS", colour: "#b58bff" },
+  { id: "smart-tv", name: "Smart TV", colour: "#a678ff" },
+  { id: "console", name: "Game Console", colour: "#9a68f7" },
+  { id: "laptop", name: "Work Laptop", colour: "#8f58f0" },
+  { id: "tablet", name: "Tablet", colour: "#8450e6" },
+  { id: "phone", name: "Phone Charger", colour: "#7846dd" },
+  { id: "speaker", name: "Smart Speaker", colour: "#6d3ed4" },
+  { id: "camera", name: "Security Camera", colour: "#6136cb" },
+];
+
+const generateSample = (): ObservableNode => ({
+  id: "network",
+  name: "Network consumption",
+  children: appliances.map((appliance) => ({
+    ...appliance,
+    value: Math.floor(Math.random() * 100) + 1,
+  })),
+});
+
 function App() {
+  const [data, setData] = useState<ObservableNode>(() => generateSample());
+
   const root = useMemo(() => {
     const layout = pack<ObservableNode>().size([width, height]).padding(2);
 
@@ -33,13 +56,15 @@ function App() {
             (b.value ?? b.data.value ?? 0) - (a.value ?? a.data.value ?? 0),
         ),
     );
+  }, [data]);
+
+  const handleRegenerate = useCallback(() => {
+    setData(generateSample());
   }, []);
 
   const maxDepth = root.height || 1;
-  const color = useMemo(
-    () =>
-      scaleSequentialSqrt([maxDepth, 0], (d) => interpolateTurbo(d / maxDepth)),
-    [maxDepth],
+  const color = scaleSequentialSqrt([maxDepth, 0], (d) =>
+    interpolateTurbo(d / (maxDepth || 1)),
   );
 
   return (
@@ -49,9 +74,17 @@ function App() {
           <p className="eyebrow">Circle packing</p>
           <h1>Hierarchy overview</h1>
           <p className="lede">
-            Each bubble is sized by its value. Hover to see the full path.
+            Each bubble scales to its value. Hover to see the device path and
+            magnitude.
           </p>
         </div>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={handleRegenerate}
+        >
+          Regenerate sample
+        </button>
       </header>
 
       <div className="chart-shell">
@@ -83,12 +116,14 @@ function App() {
                 transform={`translate(${node.x},${node.y})`}
                 className={node.children ? "node group" : "node leaf"}
               >
-                <circle
-                  r={node.r}
-                  fill={isRoot ? "none" : fill}
-                  stroke={stroke}
-                  strokeWidth={isRoot ? 2 : 1}
-                />
+                {!isRoot && (
+                  <circle
+                    r={node.r}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={1}
+                  />
+                )}
                 {!isRoot && node.r > 20 && (
                   <text
                     textAnchor="middle"

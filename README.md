@@ -1,6 +1,6 @@
 # Bubble Circle Packing
 
-Circle-packing visualization built with React + TypeScript + Vite + D3. Uses the `st.json` hierarchy data (imported locally) and renders an SVG pack layout with depth-based coloring and tooltips.
+Circle-packing visualization built with React + TypeScript + Vite + D3. Renders a pack layout for a sample set of 10 fixed devices with randomized values and includes a button to regenerate the distribution.
 
 ## Scripts
 
@@ -11,6 +11,4 @@ Circle-packing visualization built with React + TypeScript + Vite + D3. Uses the
 
 ## Notes
 
-- Data lives at `src/data/st.json`; update it to change the chart.
 - Favicon is a custom bubble icon at `public/bubble.svg`.
-- JSON imports are enabled via `resolveJsonModule` in `tsconfig.app.json`.
