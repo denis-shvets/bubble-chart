@@ -1,10 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  easeCubicOut,
   format,
   hierarchy,
   interpolateTurbo,
   pack,
   scaleSequentialSqrt,
+  select,
 } from "d3";
 import "./App.css";
 
@@ -42,13 +44,26 @@ const generateSample = (): ObservableNode => ({
   })),
 });
 
-function App() {
-  const [data, setData] = useState<ObservableNode>(() => generateSample());
+type BubblePackProps = {
+  data: ObservableNode;
+  width: number;
+  height: number;
+};
 
-  const root = useMemo(() => {
+const BubblePack = ({ data, width, height }: BubblePackProps) => {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    if (!svgRef.current) return;
+
+    const svg = select(svgRef.current)
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img")
+      .attr("aria-label", "Circle packing chart")
+      .style("font-family", "Inter, 'Segoe UI', system-ui, sans-serif");
+
     const layout = pack<ObservableNode>().size([width, height]).padding(2);
-
-    return layout(
+    const root = layout(
       hierarchy<ObservableNode>(data)
         .sum((d) => d.value ?? d.size ?? 0)
         .sort(
@@ -56,16 +71,110 @@ function App() {
             (b.value ?? b.data.value ?? 0) - (a.value ?? a.data.value ?? 0),
         ),
     );
-  }, [data]);
+
+    const nodes = root.descendants().filter((d) => d.depth > 0);
+    type PackedNode = (typeof nodes)[number];
+
+    const maxDepth = root.height || 1;
+    const color = scaleSequentialSqrt([maxDepth, 0], (d) =>
+      interpolateTurbo(d / maxDepth),
+    );
+
+    const formatValue = format(",d");
+    const label = (d: PackedNode) =>
+      `${d
+        .ancestors()
+        .map((node) => node.data.name)
+        .reverse()
+        .join("/")} (${formatValue(d.value ?? 0)})`;
+
+    const fill = (d: PackedNode) =>
+      d.data.colour ??
+      (d.depth === 1
+        ? color(d.depth)
+        : color(Math.max(0, maxDepth - d.depth * 0.7)));
+
+    const nodeSelection = svg
+      .selectAll<SVGGElement, PackedNode>("g.node")
+      .data(nodes, (d) => d.data.id ?? d.data.name);
+
+    const exit = nodeSelection.exit();
+    exit.select("circle").transition().duration(450).attr("r", 0);
+    exit.transition().duration(450).style("opacity", 0).remove();
+
+    const nodeEnter = nodeSelection
+      .enter()
+      .append("g")
+      .attr("class", (d) => (d.children ? "node group" : "node leaf"))
+      .attr("transform", `translate(${width / 2},${height / 2})`)
+      .style("opacity", 0);
+
+    nodeEnter
+      .append("circle")
+      .attr("r", 0)
+      .attr("fill", fill)
+      .attr("stroke", "#10101922")
+      .attr("stroke-width", 1);
+
+    nodeEnter
+      .append("text")
+      .attr("text-anchor", "middle")
+      .attr("dy", "0.32em")
+      .attr("fill", "#0c0c14")
+      .style("pointer-events", "none")
+      .text((d) => (!d.children && d.r > 18 ? d.data.name : ""));
+
+    nodeEnter.append("title").text(label);
+
+    const nodeMerged = nodeEnter.merge(nodeSelection);
+
+    nodeMerged
+      .transition()
+      .duration(600)
+      .ease(easeCubicOut)
+      .attr("transform", (d) => `translate(${d.x},${d.y})`)
+      .style("opacity", 1);
+
+    nodeMerged
+      .select("circle")
+      .transition()
+      .duration(600)
+      .ease(easeCubicOut)
+      .attr("r", (d) => d.r)
+      .attr("fill", fill)
+      .attr("stroke", "#10101922");
+
+    nodeMerged
+      .select("text")
+      .transition()
+      .duration(600)
+      .ease(easeCubicOut)
+      .style("font-size", (d) => `${Math.min(14, d.r / 3)}px`)
+      .text((d) => (!d.children && d.r > 18 ? d.data.name : ""));
+
+    nodeMerged.select("title").text(label);
+
+    return () => {
+      svg.selectAll("*").interrupt();
+    };
+  }, [data, height, width]);
+
+  return (
+    <svg
+      ref={svgRef}
+      width={width}
+      height={height}
+      style={{ display: "block", width: "100%", height: "auto" }}
+    />
+  );
+};
+
+function App() {
+  const [data, setData] = useState<ObservableNode>(() => generateSample());
 
   const handleRegenerate = useCallback(() => {
     setData(generateSample());
   }, []);
-
-  const maxDepth = root.height || 1;
-  const color = scaleSequentialSqrt([maxDepth, 0], (d) =>
-    interpolateTurbo(d / (maxDepth || 1)),
-  );
 
   return (
     <div className="page">
@@ -88,57 +197,7 @@ function App() {
       </header>
 
       <div className="chart-shell">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label="Circle packing chart"
-        >
-          {root.descendants().map((node) => {
-            const isRoot = node.depth === 0;
-            const fill =
-              node.data.colour ??
-              (node.depth === 1
-                ? color(node.depth)
-                : color(maxDepth - node.depth * 0.7));
-            const label =
-              node.children === undefined
-                ? `${node
-                    .ancestors()
-                    .map((d) => d.data.name)
-                    .reverse()
-                    .join("/")} (${format(",d")(node.value ?? 0)})`
-                : node.data.name;
-            const stroke = isRoot ? "#30313f" : "#10101922";
-
-            return (
-              <g
-                key={`${node.data.name}-${node.depth}-${node.x}-${node.y}`}
-                transform={`translate(${node.x},${node.y})`}
-                className={node.children ? "node group" : "node leaf"}
-              >
-                {!isRoot && (
-                  <circle
-                    r={node.r}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={1}
-                  />
-                )}
-                {!isRoot && node.r > 20 && (
-                  <text
-                    textAnchor="middle"
-                    alignmentBaseline="middle"
-                    fill="#0c0c14"
-                    style={{ fontSize: Math.min(14, node.r / 3) }}
-                  >
-                    {node.data.name}
-                  </text>
-                )}
-                <title>{label}</title>
-              </g>
-            );
-          })}
-        </svg>
+        <BubblePack data={data} width={width} height={height} />
       </div>
     </div>
   );
