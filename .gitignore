@@ -1,0 +1,16 @@
+# Logs
+pnpm-debug.log*
+
+# Dependencies
+node_modules
+
+# Build
+dist
+dist-ssr
+
+# Environment variables
+*.local
+
+# Editor directories and files
+.idea
+.DS_Store

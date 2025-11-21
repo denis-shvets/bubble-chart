@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="bubbles" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#E9DCFF" />
+      <stop offset="55%" stop-color="#C7A6FF" />
+      <stop offset="100%" stop-color="#7A4AE0" />
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="22" fill="url(#bubbles)" />
+  <circle cx="22" cy="22" r="8" fill="#F1E6FF" fill-opacity=".7" />
+  <circle cx="42" cy="18" r="5" fill="#F8F1FF" fill-opacity=".9" />
+  <circle cx="44" cy="44" r="6" fill="#D4BCFF" fill-opacity=".6" />
+</svg>

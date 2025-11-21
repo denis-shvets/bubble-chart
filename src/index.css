@@ -1,0 +1,33 @@
+:root {
+  font-family:
+    "Space Grotesk",
+    "Inter",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  line-height: 1.6;
+  font-weight: 500;
+  color: #e9edff;
+  background-color: #080b1a;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 20%, #141832 0, #070915 50%),
+    linear-gradient(140deg, #0b1022 0, #0b1024 60%, #090b18 100%);
+  color: #e9edff;
+}
+
+a {
+  color: inherit;
+}
