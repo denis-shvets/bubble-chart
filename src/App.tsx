@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   forceCenter,
   forceCollide,
@@ -57,9 +64,41 @@ const generateSample = (): ObservableNode => ({
   })),
 });
 
+// Clamp helpers are reused by the auto-update controls.
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+// Nudge a handful of children up/down by a capped delta for auto updates.
+const nudgeValues = (
+  prev: ObservableNode,
+  maxDelta: number,
+): ObservableNode => {
+  const children = prev.children ?? [];
+  if (!children.length) return prev;
+
+  const picks = children
+    .map((_, idx) => idx)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, Math.min(3, children.length));
+
+  const updatedChildren = children.map((child, idx) => {
+    if (!picks.includes(idx)) return child;
+    const delta = Math.max(1, Math.round(Math.random() * maxDelta));
+    const direction = Math.random() < 0.5 ? -1 : 1;
+    const nextValue = clamp((child.value ?? 0) + delta * direction, 1, 100);
+    return { ...child, value: nextValue };
+  });
+
+  return { ...prev, children: updatedChildren };
+};
+
 function App() {
   // Keep app data in state so regenerate only changes values, not structure.
   const [data, setData] = useState<ObservableNode>(() => generateSample());
+  // Control the optional auto-update loop (interval + max delta).
+  const [autoUpdating, setAutoUpdating] = useState(false);
+  const [intervalMs, setIntervalMs] = useState(1200);
+  const [maxDelta, setMaxDelta] = useState(12);
 
   // Compute packed layout from current data; only recalculates when data changes.
   const root = useMemo(() => {
@@ -238,6 +277,40 @@ function App() {
     }));
   }, []);
 
+  // Flip the auto-updating interval on/off.
+  const toggleAuto = useCallback(() => {
+    setAutoUpdating((prev) => !prev);
+  }, []);
+
+  // Keep the timer interval in bounds.
+  const handleIntervalChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const next = Number(event.target.value);
+      setIntervalMs(clamp(Number.isFinite(next) ? next : 1200, 200, 10000));
+    },
+    [],
+  );
+
+  // Keep the max delta (per tick) in bounds.
+  const handleDeltaChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const next = Number(event.target.value);
+      setMaxDelta(clamp(Number.isFinite(next) ? next : 8, 1, 50));
+    },
+    [],
+  );
+
+  // Auto-update loop: nudge a few random leaves every interval.
+  useEffect(() => {
+    if (!autoUpdating) return undefined;
+
+    const id = window.setInterval(() => {
+      setData((prev) => nudgeValues(prev, maxDelta));
+    }, intervalMs);
+
+    return () => clearInterval(id);
+  }, [autoUpdating, intervalMs, maxDelta]);
+
   const maxDepth = root.height || 1;
   const color = scaleSequentialSqrt([maxDepth, 0], (d) =>
     interpolateTurbo(d / (maxDepth || 1)),
@@ -254,13 +327,48 @@ function App() {
             magnitude.
           </p>
         </div>
-        <button
-          type="button"
-          className="ghost-button"
-          onClick={handleRegenerate}
-        >
-          Regenerate sample
-        </button>
+        <div className="controls">
+          <div className="button-row">
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={handleRegenerate}
+            >
+              Regenerate sample
+            </button>
+            <button
+              type="button"
+              className={`ghost-button ${autoUpdating ? "active" : ""}`}
+              onClick={toggleAuto}
+            >
+              {autoUpdating ? "Stop auto updates" : "Start auto updates"}
+            </button>
+          </div>
+          <div className="input-row">
+            <label className="control">
+              <span>Update every (ms)</span>
+              <input
+                type="number"
+                min={200}
+                max={10000}
+                step={100}
+                value={intervalMs}
+                onChange={handleIntervalChange}
+              />
+            </label>
+            <label className="control">
+              <span>Max delta per tick</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={maxDelta}
+                onChange={handleDeltaChange}
+              />
+            </label>
+          </div>
+        </div>
       </header>
 
       <div className="chart-shell">
@@ -278,10 +386,10 @@ function App() {
             const label =
               node.children === undefined
                 ? `${node
-                  .ancestors()
-                  .map((d) => d.data.name)
-                  .reverse()
-                  .join("/")} (${format(",d")(node.value ?? 0)})`
+                    .ancestors()
+                    .map((d) => d.data.name)
+                    .reverse()
+                    .join("/")} (${format(",d")(node.value ?? 0)})`
                 : node.data.name;
             const stroke = "#10101922";
 
