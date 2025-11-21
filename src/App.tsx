@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   easeCubicOut,
   format,
@@ -43,6 +49,32 @@ const generateSample = (): ObservableNode => ({
     value: Math.floor(Math.random() * 100) + 1,
   })),
 });
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+const nudgeValues = (
+  prev: ObservableNode,
+  maxDelta: number,
+): ObservableNode => {
+  const children = prev.children ?? [];
+  if (!children.length) return prev;
+
+  const picks = children
+    .map((_, idx) => idx)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, Math.min(3, children.length));
+
+  const updatedChildren = children.map((child, idx) => {
+    if (!picks.includes(idx)) return child;
+    const delta = Math.max(1, Math.round(Math.random() * maxDelta));
+    const direction = Math.random() < 0.5 ? -1 : 1;
+    const nextValue = clamp((child.value ?? 0) + delta * direction, 1, 100);
+    return { ...child, value: nextValue };
+  });
+
+  return { ...prev, children: updatedChildren };
+};
 
 type BubblePackProps = {
   data: ObservableNode;
@@ -171,10 +203,43 @@ const BubblePack = ({ data, width, height }: BubblePackProps) => {
 
 function App() {
   const [data, setData] = useState<ObservableNode>(() => generateSample());
+  const [autoUpdating, setAutoUpdating] = useState(false);
+  const [intervalMs, setIntervalMs] = useState(1200);
+  const [maxDelta, setMaxDelta] = useState(12);
 
   const handleRegenerate = useCallback(() => {
     setData(generateSample());
   }, []);
+
+  const toggleAuto = useCallback(() => {
+    setAutoUpdating((prev) => !prev);
+  }, []);
+
+  const handleIntervalChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const next = Number(event.target.value);
+      setIntervalMs(clamp(Number.isFinite(next) ? next : 1200, 200, 10000));
+    },
+    [],
+  );
+
+  const handleDeltaChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const next = Number(event.target.value);
+      setMaxDelta(clamp(Number.isFinite(next) ? next : 8, 1, 50));
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!autoUpdating) return undefined;
+
+    const id = window.setInterval(() => {
+      setData((prev) => nudgeValues(prev, maxDelta));
+    }, intervalMs);
+
+    return () => clearInterval(id);
+  }, [autoUpdating, intervalMs, maxDelta]);
 
   return (
     <div className="page">
@@ -187,13 +252,48 @@ function App() {
             magnitude.
           </p>
         </div>
-        <button
-          type="button"
-          className="ghost-button"
-          onClick={handleRegenerate}
-        >
-          Regenerate sample
-        </button>
+        <div className="controls">
+          <div className="button-row">
+            <button
+              type="button"
+              className="ghost-button"
+              onClick={handleRegenerate}
+            >
+              Regenerate sample
+            </button>
+            <button
+              type="button"
+              className={`ghost-button ${autoUpdating ? "active" : ""}`}
+              onClick={toggleAuto}
+            >
+              {autoUpdating ? "Stop auto updates" : "Start auto updates"}
+            </button>
+          </div>
+          <div className="input-row">
+            <label className="control">
+              <span>Update every (ms)</span>
+              <input
+                type="number"
+                min={200}
+                max={10000}
+                step={100}
+                value={intervalMs}
+                onChange={handleIntervalChange}
+              />
+            </label>
+            <label className="control">
+              <span>Max delta per tick</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={maxDelta}
+                onChange={handleDeltaChange}
+              />
+            </label>
+          </div>
+        </div>
       </header>
 
       <div className="chart-shell">

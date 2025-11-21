@@ -19,6 +19,51 @@ header {
   flex-wrap: wrap;
 }
 
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
+  min-width: 320px;
+}
+
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.control {
+  display: flex;
+  gap: 0.25rem;
+  flex-direction: column;
+  color: #cfd3e6;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.control input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  padding: 0.45rem 0.6rem;
+  color: #e9edff;
+  font-weight: 700;
+}
+
+.control input:focus-visible {
+  outline: 2px solid #91b1ff;
+  outline-offset: 2px;
+}
+
 .ghost-button {
   color: #e9edff;
   background: transparent;
@@ -43,6 +88,12 @@ header {
 .ghost-button:focus-visible {
   outline: 2px solid #91b1ff;
   outline-offset: 3px;
+}
+
+.ghost-button.active {
+  background: rgba(145, 177, 255, 0.12);
+  border-color: rgba(145, 177, 255, 0.7);
+  box-shadow: 0 0 0 1px rgba(145, 177, 255, 0.25);
 }
 
 .eyebrow {
@@ -143,6 +194,16 @@ svg {
   }
   header {
     flex-direction: column;
+  }
+  .controls {
+    width: 100%;
+    align-items: stretch;
+  }
+  .button-row {
+    justify-content: flex-start;
+  }
+  .input-row {
+    grid-template-columns: 1fr;
   }
   .legend {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
