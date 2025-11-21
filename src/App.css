@@ -124,6 +124,12 @@ svg {
   display: block;
 }
 
+.node circle {
+  transition:
+    fill 180ms ease,
+    stroke 180ms ease;
+}
+
 .node.group circle {
   fill-opacity: 0.75;
 }
